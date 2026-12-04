@@ -147,6 +147,26 @@ test('GET /policies renders policy, virtual position, summary, and symbol displa
   assert.equal(calls.length, 2)
 })
 
+test('GET /policies shows that webhook sizing continues during manual review', async () => {
+  const entry = dashboard.entries[0]
+  assert.ok(entry?.position)
+  setFetchMock((call) => (
+    new URL(call.url).pathname === '/api/symbols'
+      ? Response.json({ symbols: [symbol] })
+      : Response.json({
+          ...dashboard,
+          entries: [{ ...entry, position: { ...entry.position, status: 'MANUAL_REVIEW' } }],
+        })
+  ))
+
+  const response = await createApp().request('/policies')
+  const html = await response.text()
+
+  assert.equal(response.status, 200)
+  assert.match(html, /MANUAL_REVIEW/)
+  assert.match(html, /Webhook sizing continues during manual review\./)
+})
+
 test('policy fresh-start runs dry-run, pause, apply, read-back, then resumes only after success', async () => {
   const calls = setFetchMock((call) => {
     const url = new URL(call.url)

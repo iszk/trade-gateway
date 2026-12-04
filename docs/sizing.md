@@ -131,6 +131,7 @@ type SizingDecision =
 
 `calculateOrderSize` は純粋関数のまま維持し、`strategy-symbol-reservation-service.ts` が Firestore transaction の snapshot と decision を結び付ける。service は policy、symbol の `order_constraints`、position、event reservation を同じ transaction で読み、同じ snapshot の `confirmed_position + pending_delta` を calculator へ渡す。
 
+- `MANUAL_REVIEW` は確認が必要な状態を示す。保存済みの数量が有効なら、原因にかかわらず通常の sizing を続ける。数量上限と `no_flip` は仮想 position に適用されるため、実口座の建玉上限や反転防止は保証されない。position 自体に `MISMATCH` が保存されている場合は `POSITION_NOT_READY` として抑止する。
 - `SUPPRESS` / `REJECT` の decision では reservation と position を書き換えない。calculator の decision はそのまま呼び出し元へ返す。
 - `DISPATCH` のときだけ、BUY を正、SELL を負とした `reserved_delta` を作り、reservation の `RESERVED` 作成と position の `pending_delta` 加算を同一 commit で行う。position の `policy_version` も参照した policy version に更新する。
 - 永続化直前にも canonical `calculateOrderSize` を同じ snapshot で再評価し、`DISPATCH` 数量が一致しない calculator decision は `INVALID_STORED_STATE` として保存しない。これによりテスト用・互換用の calculator seam が数量制約を迂回できない。

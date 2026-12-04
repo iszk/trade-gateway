@@ -275,7 +275,7 @@ event 単位の注文 reservation。position document 内の配列や subcollect
 
 ### atomic reserve / dispatch outcome
 
-reserve は policy、tradable symbol、position、event reservation の document reference を同一 Firestore transaction snapshot で読み、全 read の後にのみ write を行う。policy、symbol の `order_constraints`、position の保存値は既存の strict parser で検証する。missing や破損値を 0 position・既定 constraint へ補完せず、policy/symbol/position の欠落はそれぞれ `POLICY_NOT_FOUND`、`SYMBOL_NOT_FOUND`、`POSITION_NOT_FOUND`、制約未設定は `SYMBOL_CONSTRAINTS_REQUIRED` として拒否する。position が `READY` 以外の場合は `POSITION_NOT_READY` として suppress し、書き込まない。
+reserve は policy、tradable symbol、position、event reservation の document reference を同一 Firestore transaction snapshot で読み、全 read の後にのみ write を行う。policy、symbol の `order_constraints`、position の保存値は既存の strict parser で検証する。missing や破損値を 0 position・既定 constraint へ補完せず、policy/symbol/position の欠落はそれぞれ `POLICY_NOT_FOUND`、`SYMBOL_NOT_FOUND`、`POSITION_NOT_FOUND`、制約未設定は `SYMBOL_CONSTRAINTS_REQUIRED` として拒否する。position が `READY` または `MANUAL_REVIEW` の場合は、保存済みの数量を使って通常の sizing を行う。予約時も position の status を保持する。position 自体に `MISMATCH` が保存されている場合は `POSITION_NOT_READY` として suppress し、書き込まない。
 
 reservation が存在しない event で calculator が `DISPATCH` を返した場合だけ、reservation を `RESERVED` で作成し、BUY の正または SELL の負の `reserved_delta` を position の `pending_delta` に加算する。position の `policy_version` と `updated_at` も同じ commit で更新する。calculator の `SUPPRESS` / `REJECT` は reservation を作成せず、position も更新しない。transaction の競合 retry では最新 snapshot から数量を再計算するため、複数の webhook が同じ strategy × symbol の上限を超えて予約することはない。
 

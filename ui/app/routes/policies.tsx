@@ -398,6 +398,9 @@ export default createRoute(async (c) => {
                             <div>pending {formatNumber(entry.position.pending_delta)}</div>
                             <div class="font-semibold">effective {formatNumber(effective)}</div>
                             <span class={`px-2 py-0.5 rounded text-xs font-bold ${statusClass(entry.position.status)}`}>{entry.position.status}</span>
+                            {entry.position.status === 'MANUAL_REVIEW' && (
+                              <div class="text-xs text-gray-600">Webhook sizing continues during manual review.</div>
+                            )}
                           </div>
                         ) : <span class="text-red-700">position missing or invalid</span>}
                       </td>
