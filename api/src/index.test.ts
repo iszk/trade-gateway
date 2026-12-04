@@ -255,7 +255,7 @@ const createSizingRouteFixture = (options: SizingRouteFixtureOptions = {}) => {
         if (!Number.isFinite(resolvedPosition.confirmed_position) || !Number.isFinite(resolvedPosition.pending_delta)) {
             return { kind: 'REJECT', reason: 'INVALID_STORED_STATE' }
         }
-        if (resolvedPosition.status !== 'READY') {
+        if (resolvedPosition.status === 'MISMATCH') {
             return {
                 kind: 'SUPPRESS',
                 reason: 'POSITION_NOT_READY',
@@ -1907,11 +1907,11 @@ for (const scenario of [
         reason: 'NO_FLIP',
     },
     {
-        name: 'position is not ready',
+        name: 'position is marked MISMATCH',
         payload: { size: 0.1 },
         symbol: { order_constraints: { quantity_step: 0.1, min_order_size: 0.1 } },
         policy: {},
-        position: { status: 'MANUAL_REVIEW' as const },
+        position: { status: 'MISMATCH' as const },
         reason: 'POSITION_NOT_READY',
     },
 ] as const) {
@@ -1940,6 +1940,24 @@ for (const scenario of [
         assert.equal(fixture.events[0]?.rejection_reason, scenario.reason)
     })
 }
+
+test('POST /api/webhooks/tradingview sizes and dispatches a new event during manual review', async () => {
+    const fixture = createSizingRouteFixture({
+        getStrategySymbolPosition: async () => makeStrategySymbolPosition({ status: 'MANUAL_REVIEW' }),
+    })
+
+    const res = await postWebhook(fixture.app, {
+        ...makePayload('evt-sizing-manual-review'),
+        strategy: 'alpha',
+        size: 0.2,
+    })
+    const body = await res.json()
+
+    assert.equal(res.status, 202)
+    assert.equal(body.dispatch_status, 'sizing_approved')
+    assert.equal(fixture.dispatchCalls.length, 1)
+    assert.equal(fixture.dispatchCalls[0]?.size, 0.2)
+})
 
 test('POST /api/webhooks/tradingview gives strategy_id precedence over the legacy strategy field', async () => {
     const policyCalls: string[] = []

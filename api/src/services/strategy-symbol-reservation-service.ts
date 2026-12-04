@@ -483,7 +483,8 @@ const createReserveFn = (
                 return invalidStoredState()
             }
 
-            if (position.status !== 'READY') {
+            // A position under manual review can still be used for sizing.
+            if (position.status === 'MISMATCH') {
                 return {
                     kind: 'SUPPRESS',
                     reason: 'POSITION_NOT_READY',

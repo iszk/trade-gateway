@@ -249,6 +249,34 @@ test('atomic reserve passes the same snapshot to the calculator and writes signe
     assert.equal(db.writes.length, 2)
 })
 
+test('manual review keeps pending quantities and applies normal sizing and deduplication', async () => {
+    const db = makeFirestoreMock()
+    seedBase(db, makePosition({
+        status: 'MANUAL_REVIEW',
+        confirmed_position: 1,
+        pending_delta: 0.5,
+    }))
+    const reserve = createReserveStrategySymbolOrderFn(db)
+    const input = {
+        eventId: 'new-event', orderId: 'new-order', strategyId, symbolId, side: 'BUY' as const, inputSize: 1,
+    }
+
+    const result = await reserve(input)
+    assert.equal(result.kind, 'DISPATCH')
+    assert.equal(result.effectiveSize, 0.5)
+    assert.equal(result.position.status, 'MANUAL_REVIEW')
+    assert.equal(db.docs.strategy_symbol_positions?.[positionId]?.status, 'MANUAL_REVIEW')
+    assert.equal(db.docs.strategy_symbol_positions?.[positionId]?.pending_delta, 1)
+
+    const duplicate = await reserve(input)
+    assert.equal(duplicate.kind, 'SUPPRESS')
+    assert.equal(duplicate.reason, 'DUPLICATE_EVENT')
+    const atLimit = await reserve({ ...input, eventId: 'another-event', orderId: 'another-order' })
+    assert.equal(atLimit.kind, 'SUPPRESS')
+    assert.equal(atLimit.reason, 'MAX_POSITION')
+    assert.equal(db.writes.length, 2)
+})
+
 test('calculator suppress/reject and missing state do not write', async () => {
     for (const decision of [suppressDecision, rejectDecision]) {
         const db = makeFirestoreMock()
